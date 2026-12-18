@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Weed Timer</title>
+<style>
+:root{--bg:#f4f5f6;--fg:#14171a;--btn:#15803d;--btnfg:#fff;--box:#fff;--border:#c9ced4}
+@media (prefers-color-scheme: dark){:root{--bg:#101215;--fg:#f2f4f6;--box:#181b20;--border:#3a414b}}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);text-align:center;padding:16px 16px 140px;box-sizing:border-box}
+body.ready{animation:flash 1s infinite alternate}
+@keyframes flash{to{background:#15803d;color:#fff}}
+@media (prefers-reduced-motion: reduce){body.ready{animation:none;background:#15803d;color:#fff}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#time{font-family:ui-monospace,Consolas,monospace;font-size:clamp(5rem,20vw,11rem);font-weight:700;margin:0;font-variant-numeric:tabular-nums;line-height:1}
+#cycle{margin:0;font-size:1.05rem;opacity:.85}
+.btns{display:flex;flex-direction:column;align-items:center;gap:10px}
+#go{font:inherit;font-size:1.6rem;font-weight:700;padding:22px 56px;border-radius:16px;border:0;background:var(--btn);color:var(--btnfg);cursor:pointer}
+.small-btn{font:inherit;font-size:.9rem;padding:6px 14px;border-radius:8px;border:1px solid var(--border);background:var(--box);color:var(--fg);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+fieldset{border:1px solid var(--border);border-radius:12px;padding:10px 16px;display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:0;background:var(--box);color:var(--fg)}
+legend{padding:0 6px;font-weight:600}
+fieldset label{display:flex;align-items:center;gap:8px;font-size:1.05rem;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:#15803d}
+.vol{display:flex;align-items:center;gap:10px;font-size:.95rem}
+input[type=range]{width:200px;accent-color:#15803d}
+/* small panel bottom-right */
+#panel{position:fixed;inset-block-end:12px;inset-inline-end:12px;width:250px;max-height:45vh;overflow:auto;background:var(--box);color:var(--fg);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:.85rem;text-align:start;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+#panel h2{font-size:.85rem;margin:0 0 6px}
+#panel input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:inherit;font:inherit}
+.earn{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:6px 0 10px}
+.earn b{text-align:end;font-variant-numeric:tabular-nums}
+#log{list-style:none;margin:0;padding:0;font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+#log li{padding:2px 0;border-block-end:1px solid var(--border)}
+.loghead{display:flex;justify-content:space-between;align-items:center;margin-block-start:4px}
+.loghead button{font:inherit;font-size:.75rem;padding:2px 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<main style="display:contents">
+  <h1 class="sr">Weed Timer</h1>
+  <p id="time">60:00</p>
+  <p id="cycle">Grow time: 60:00</p>
+  <div class="btns">
+    <button id="go">START</button>
+    <button id="stop" class="small-btn">Reset timer</button>
+  </div>
+  <fieldset>
+    <legend>Table upgrades</legend>
+    <label><input type="checkbox" id="fan"> Fan (−12%)</label>
+    <label><input type="checkbox" id="pump"> Water Pump (−14%)</label>
+    <label><input type="checkbox" id="uv"> UV Light (−24%)</label>
+  </fieldset>
+  <label class="vol">🔊 Volume <input type="range" id="vol" min="0" max="100" step="5" value="100"> <span id="volv">100%</span></label>
+  <div id="live" class="sr" aria-live="assertive"></div>
+
+  <aside id="panel" aria-label="Earnings and pickup log">
+    <h2><label for="amt">Earnings per harvest</label></h2>
+    <input type="text" id="amt" placeholder="e.g. 850k" inputmode="decimal" autocomplete="off">
+    <div class="earn">
+      <span>Per hour</span><b id="perH">–</b>
+      <span>Per 12 h</span><b id="per12">–</b>
+    </div>
+    <div class="loghead"><h2 style="margin:0">Picked up</h2><button id="clearLog">Clear</button></div>
+    <ol id="log"></ol>
+  </aside>
+</main>
+<script>
+(function(){
+  var KEY="robrun-weed-timer-en";
+  var BASE=60*60*1000; // 60 min with no upgrades
+  var s={fan:false,pump:false,uv:false,volume:100,startedAt:null,amount:"",log:[]};
+  try{var p=JSON.parse(localStorage.getItem(KEY)||"null");if(p&&typeof p.volume==="number")s=Object.assign(s,p);}catch(e){}
+  if(!Array.isArray(s.log))s.log=[];
+  if(typeof s.amount!=="string")s.amount="";
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+  var $=function(id){return document.getElementById(id);};
+  var spoken=0,lastSpoke=0,audio=null;
+
+  // Each upgrade takes its % straight off 60 min: all three = -50% = 30:00
+  function cut(){return (s.fan?12:0)+(s.pump?14:0)+(s.uv?24:0);}
+  function cycleMs(){return BASE*(100-cut())/100;}
+  function fmt(ms){var t=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");}
+  function clock(ts){var d=new Date(ts);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+  function money(n){return "$"+Math.round(n).toLocaleString("en-US");}
+  // "850k" -> 850000, "1.2m" -> 1200000, "$850,000" -> 850000
+  function parseAmount(txt){
+    var t=String(txt).toLowerCase().replace(/[\s$,]/g,"");
+    var m=t.match(/^(\d+(?:\.\d+)?)([km]?)$/);if(!m)return null;
+    var n=parseFloat(m[1]);if(m[2]==="k")n*=1e3;if(m[2]==="m")n*=1e6;return n;
+  }
+
+  function say(){
+    if(s.volume<=0)return;
+    try{
+      if("speechSynthesis" in window){
+        var u=new SpeechSynthesisUtterance("Weed ready!");u.lang="en-US";u.rate=0.95;u.volume=s.volume/100;
+        speechSynthesis.cancel();speechSynthesis.speak(u);return;
+      }
+    }catch(e){}
+    try{
+      if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
+      var os=audio.createOscillator(),g=audio.createGain();os.frequency.value=880;g.gain.value=.15*s.volume/100;os.connect(g).connect(audio.destination);os.start();os.stop(audio.currentTime+.4);
+    }catch(e){}
+  }
+
+  function renderEarnings(){
+    var n=parseAmount(s.amount);
+    if(n===null||n<=0){$("perH").textContent="–";$("per12").textContent="–";return;}
+    var perHour=n*(3600000/cycleMs());
+    $("perH").textContent=money(perHour);
+    $("per12").textContent=money(perHour*12);
+  }
+  function renderLog(){
+    var ol=$("log");ol.innerHTML="";
+    if(s.log.length===0){var e=document.createElement("li");e.textContent="—";ol.appendChild(e);return;}
+    s.log.slice(0,15).forEach(function(ts,i){
+      var li=document.createElement("li");
+      var gap=s.log[i+1]?"  (+"+fmt(ts-s.log[i+1])+")":"";
+      li.textContent=clock(ts)+gap;ol.appendChild(li);
+    });
+  }
+
+  function tick(){
+    var now=Date.now(),cyc=cycleMs(),end=s.startedAt?s.startedAt+cyc:null,ready=end!==null&&now>=end;
+    $("time").textContent=end===null?fmt(cyc):(ready?"READY":fmt(end-now));
+    $("cycle").textContent="Grow time: "+fmt(cyc)+(cut()>0?"  (−"+cut()+"%)":"");
+    $("go").textContent=end===null?"START":"RESET";
+    $("stop").hidden=end===null;
+    document.body.classList.toggle("ready",ready);
+    document.title=ready?"🌿 WEED READY":end!==null?fmt(end-now)+" · Weed Timer":"Weed Timer";
+    // say it 5 times (every 3 s), then stay quiet until RESET
+    if(ready&&spoken<5&&now-lastSpoke>=3000){spoken++;lastSpoke=now;if(spoken===1)$("live").textContent="Weed ready";say();}
+  }
+
+  // START / RESET = you just picked it up: log the time and start a new cycle
+  $("go").addEventListener("click",function(){
+    try{speechSynthesis.cancel();}catch(e){}
+    try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();}catch(e){}
+    var ts=Date.now();
+    s.startedAt=ts;s.log=[ts].concat(s.log).slice(0,50);
+    spoken=0;lastSpoke=0;save();tick();renderLog();
+  });
+  // Reset timer = stop and go back to the start screen
+  $("stop").addEventListener("click",function(){
+    try{speechSynthesis.cancel();}catch(e){}
+    s.startedAt=null;spoken=0;save();tick();
+  });
+  ["fan","pump","uv"].forEach(function(k){
+    $(k).checked=s[k];
+    $(k).addEventListener("change",function(){s[k]=$(k).checked;save();tick();renderEarnings();});
+  });
+  $("vol").value=s.volume;$("volv").textContent=s.volume+"%";
+  $("vol").addEventListener("input",function(){s.volume=Number($("vol").value);$("volv").textContent=s.volume+"%";save();});
+  $("vol").addEventListener("change",function(){say();});
+  $("amt").value=s.amount;
+  $("amt").addEventListener("input",function(){s.amount=$("amt").value;save();renderEarnings();});
+  $("clearLog").addEventListener("click",function(){s.log=[];save();renderLog();});
+  if(s.startedAt&&Date.now()>=s.startedAt+cycleMs()+15000)spoken=5;
+  save();tick();renderEarnings();renderLog();setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>
