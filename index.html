@@ -27,9 +27,9 @@ section h2{margin:0;font-size:1.3rem;letter-spacing:.05em}
 .fname{margin:0;font-size:1rem;display:none}
 .farms.two .fname{display:block}
 .ready{animation:flash 1s infinite alternate}
-.farm.ready{--flash:#15803d} #taxSide.ready{--flash:#b45309}
+.farm.ready{--flash:#15803d} .taxcard.ready{--flash:#b45309}
 @keyframes flash{to{background:var(--flash);color:#fff}}
-#taxSide.ready h2{color:inherit}
+.taxcard.ready .tname{color:inherit}
 @media (prefers-reduced-motion: reduce){.ready{animation:none;background:var(--flash);color:#fff}}
 .time{font-family:ui-monospace,Consolas,monospace;font-size:clamp(3.5rem,10vw,8rem);font-weight:700;margin:0;font-variant-numeric:tabular-nums;line-height:1}
 .farms.two .time{font-size:clamp(2.6rem,5.5vw,4.5rem)}
@@ -38,7 +38,13 @@ section h2{margin:0;font-size:1.3rem;letter-spacing:.05em}
 .btns{display:flex;flex-direction:column;align-items:center;gap:10px}
 .go{font:inherit;font-size:1.5rem;font-weight:700;padding:18px 48px;border-radius:16px;border:0;color:#fff;cursor:pointer}
 .farms.two .go{font-size:1.2rem;padding:14px 34px}
-.wgo{background:var(--weed)} #tgo{background:var(--tax)}
+.wgo{background:var(--weed)} .tgo{background:var(--tax)}
+.taxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;width:100%}
+.taxcard{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 8px;border:1px solid var(--border);border-radius:14px;box-sizing:border-box}
+.tname{margin:0;font-size:1rem;color:var(--tax)}
+.taxcard .time{font-size:clamp(2.4rem,4.5vw,3.6rem)}
+.taxcard .next{font-size:1.05rem}
+.taxcard .go{font-size:1.1rem;padding:12px 30px}
 .small-btn{font:inherit;font-size:.9rem;padding:6px 14px;border-radius:8px;border:1px solid var(--border);background:var(--box);color:var(--fg);cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 fieldset{border:1px solid var(--border);border-radius:12px;padding:8px 14px;display:flex;gap:12px 16px;flex-wrap:wrap;justify-content:center;margin:0;background:var(--box);color:var(--fg)}
@@ -144,16 +150,40 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   </section>
 
   <!-- RIGHT: TAX -->
-  <section id="taxSide" aria-label="Tax timer">
+  <section id="taxSide" aria-label="Tax timers">
     <h2>💰 TAX</h2>
-    <p id="ttime" class="time">60:00</p>
-    <p id="tnext" class="next">Next tax: –</p>
-    <p id="tcycle" class="cycle">Tax every: 60:00</p>
-    <div class="btns">
-      <button id="tgo" class="go">START</button>
-      <button id="tstop" class="small-btn">Reset timer</button>
+    <div class="taxes">
+      <div class="taxcard" id="tax_s">
+        <h3 class="tname">🏘️ Settlement tax</h3>
+        <p id="ttime_s" class="time">60:00</p>
+        <p id="tnext_s" class="next">Next: –</p>
+        <div class="btns">
+          <button id="tgo_s" class="go tgo">START</button>
+          <button id="tstop_s" class="small-btn">Reset timer</button>
+        </div>
+        <label class="mins">Every <input type="number" id="tmin_s" min="1" max="600" step="1" value="60"> min</label>
+      </div>
+      <div class="taxcard" id="tax_d">
+        <h3 class="tname">🗺️ District tax</h3>
+        <p id="ttime_d" class="time">60:00</p>
+        <p id="tnext_d" class="next">Next: –</p>
+        <div class="btns">
+          <button id="tgo_d" class="go tgo">START</button>
+          <button id="tstop_d" class="small-btn">Reset timer</button>
+        </div>
+        <label class="mins">Every <input type="number" id="tmin_d" min="1" max="600" step="1" value="60"> min</label>
+      </div>
+      <div class="taxcard" id="tax_b">
+        <h3 class="tname">🏢 Business tax</h3>
+        <p id="ttime_b" class="time">60:00</p>
+        <p id="tnext_b" class="next">Next: –</p>
+        <div class="btns">
+          <button id="tgo_b" class="go tgo">START</button>
+          <button id="tstop_b" class="small-btn">Reset timer</button>
+        </div>
+        <label class="mins">Every <input type="number" id="tmin_b" min="1" max="600" step="1" value="60"> min</label>
+      </div>
     </div>
-    <label class="mins">Tax every <input type="number" id="tmin" min="1" max="600" step="1" value="60"> min</label>
     <div class="box">
       <div class="loghead"><h3 style="margin:0">Collected</h3><button id="tclearLog">Clear</button></div>
       <ol id="tlog" class="log"></ol>
@@ -208,13 +238,19 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   var t={minutes:60,startedAt:null,log:[]};
   try{var q=JSON.parse(localStorage.getItem(TKEY)||"null");if(q&&typeof q.minutes==="number")t=Object.assign(t,q);}catch(e){}
   if(!Array.isArray(t.log))t.log=[];
+  t.log=t.log.map(function(x){return typeof x==="number"?{t:x,k:"s"}:x;}).filter(function(x){return x&&typeof x.t==="number";});
+  function fixTax(o){o=(o&&typeof o==="object")?o:{};if(!(o.minutes>=1&&o.minutes<=600))o.minutes=60;if(typeof o.startedAt!=="number")o.startedAt=null;return o;}
+  t.dist=fixTax(t.dist);t.bus=fixTax(t.bus);
+  // settlement tax keeps the old fields on t itself, so a running timer is kept
+  var TX=[{k:"s",name:"Settlement tax",o:t},{k:"d",name:"District tax",o:t.dist},{k:"b",name:"Business tax",o:t.bus}];
+  var TXK={};TX.forEach(function(x){TXK[x.k]=x;});
   function tsave(){try{localStorage.setItem(TKEY,JSON.stringify(t));}catch(e){}}
 
   // ---------- SHARE LINK: same timers for everyone, times shown in each person's own local time ----------
   var PUBLIC="https://vkralj1997.github.io/robrun-weed-timer/";
   function pick(f){var o={fan:!!f.fan,pump:!!f.pump,uv:!!f.uv,startedAt:f.startedAt||null};if(f.adv){o.adv=true;o.tables=f.tables;}return o;}
   function shareUrl(){
-    var data={two:!!s.two,f1:pick(s),f2:pick(s.f2),tax:{minutes:t.minutes,startedAt:t.startedAt||null}};
+    var data={two:!!s.two,f1:pick(s),f2:pick(s.f2),tax:{minutes:t.minutes,startedAt:t.startedAt||null},dist:{minutes:t.dist.minutes,startedAt:t.dist.startedAt},bus:{minutes:t.bus.minutes,startedAt:t.bus.startedAt}};
     var base=/^https?:$/.test(location.protocol)?location.origin+location.pathname:PUBLIC;
     return base+"#s="+btoa(JSON.stringify(data));
   }
@@ -226,7 +262,8 @@ input[type=range]{width:200px;accent-color:var(--weed)}
       var num=function(v){return typeof v==="number"&&isFinite(v)?v:null;};
       var load=function(dst,src){if(!src)return;dst.fan=!!src.fan;dst.pump=!!src.pump;dst.uv=!!src.uv;dst.startedAt=num(src.startedAt);dst.adv=!!src.adv;if(Array.isArray(src.tables))dst.tables=src.tables;fixTables(dst);};
       s.two=!!d.two;load(s,d.f1);load(s.f2,d.f2);
-      if(d.tax){if(num(d.tax.minutes)&&d.tax.minutes>=1&&d.tax.minutes<=600)t.minutes=d.tax.minutes;t.startedAt=num(d.tax.startedAt);}
+      var ltax=function(dst,src){if(!src)return;if(num(src.minutes)&&src.minutes>=1&&src.minutes<=600)dst.minutes=src.minutes;dst.startedAt=num(src.startedAt);};
+      ltax(t,d.tax);ltax(t.dist,d.dist);ltax(t.bus,d.bus);
       imported=true;save();tsave();
       history.replaceState(null,"",location.pathname+location.search);
     }
@@ -302,9 +339,10 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   function renderTaxLog(){
     var el=$("tlog");el.innerHTML="";
     if(t.log.length===0){var e=document.createElement("li");e.textContent="—";el.appendChild(e);return;}
-    t.log.slice(0,15).forEach(function(ts,i){
-      var li=document.createElement("li");
-      li.textContent=clock(ts)+(t.log[i+1]?"  (+"+fmt(ts-t.log[i+1])+")":"");el.appendChild(li);
+    t.log.slice(0,15).forEach(function(x,i){
+      var prev=null;for(var j=i+1;j<t.log.length;j++){if(t.log[j].k===x.k){prev=t.log[j];break;}}
+      var li=document.createElement("li"),nm=TXK[x.k]?TXK[x.k].name.split(" ")[0]:"Tax";
+      li.textContent=nm+"  "+clock(x.t)+(prev?"  (+"+fmt(x.t-prev.t)+")":"");el.appendChild(li);
     });
   }
   function layout(){
@@ -313,8 +351,8 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     $("farm2").hidden=!s.two;
   }
 
-  var tspoken=0,tlastSpoke=0;
-  function tcycleMs(){return t.minutes*60*1000;}
+  var tspoken={s:0,d:0,b:0},tlastSpoke={s:0,d:0,b:0};
+  function tcycleMs(o){return o.minutes*60*1000;}
 
   function tick(){
     var now=Date.now(),parts=[];
@@ -344,16 +382,22 @@ input[type=range]{width:200px;accent-color:var(--weed)}
         say(msg);
       }
     });
-    // tax
-    var tc=tcycleMs(),tend=t.startedAt?t.startedAt+tc:null,tready=tend!==null&&now>=tend;
-    $("ttime").textContent=tend===null?fmt(tc):(tready?"READY":fmt(tend-now));
-    $("tnext").textContent=tend===null?"Next tax: –":(tready?"Next tax: NOW":"Next tax at "+clock(tend));
-    $("tcycle").textContent="Tax every: "+fmt(tc);
-    $("tgo").textContent=tend===null?"START":"RESET";
-    $("tstop").hidden=tend===null;
-    $("taxSide").classList.toggle("ready",tready);
-    if(tready&&tspoken<5&&now-tlastSpoke>=3000){tspoken++;tlastSpoke=now;if(tspoken===1){$("live").textContent="Tax ready";notify("💰 Tax ready");}say("Tax ready!");}
-    if(tready)parts.push("💰READY");else if(tend!==null)parts.push("💰"+fmt(tend-now));
+    // taxes
+    TX.forEach(function(x){
+      var o=x.o,k=x.k,tc=tcycleMs(o),tend=o.startedAt?o.startedAt+tc:null,tready=tend!==null&&now>=tend;
+      $("ttime_"+k).textContent=tend===null?fmt(tc):(tready?"READY":fmt(tend-now));
+      $("tnext_"+k).textContent=tend===null?"Next: –":(tready?"Next: NOW":"Next at "+clock(tend));
+      $("tgo_"+k).textContent=tend===null?"START":"RESET";
+      $("tstop_"+k).hidden=tend===null;
+      $("tax_"+k).classList.toggle("ready",tready);
+      if(tready&&tspoken[k]<5&&now-tlastSpoke[k]>=3000){
+        tspoken[k]++;tlastSpoke[k]=now;var msg=x.name+" ready!";
+        if(tspoken[k]===1){$("live").textContent=msg;notify("💰 "+msg);}
+        say(msg);
+      }
+      var ic=k==="s"?"🏘️":k==="d"?"🗺️":"🏢";
+      if(tready)parts.push(ic+"READY");else if(tend!==null)parts.push(ic+fmt(tend-now));
+    });
     $("local").textContent="Your time: "+clock(now)+(TZ?" ("+TZ+")":"");
     document.title=parts.length?parts.join(" · "):"Rob Run Timers";
   }
@@ -389,14 +433,17 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   $("clearLog").addEventListener("click",function(){s.log=[];save();renderWeedLog();});
 
   // tax buttons
-  $("tgo").addEventListener("click",function(){
-    unlock();var ts=Date.now();
-    t.startedAt=ts;t.log=[ts].concat(t.log).slice(0,50);
-    tspoken=0;tlastSpoke=0;tsave();tick();renderTaxLog();
+  TX.forEach(function(x){
+    var o=x.o,k=x.k;
+    $("tgo_"+k).addEventListener("click",function(){
+      unlock();var ts=Date.now();
+      o.startedAt=ts;t.log=[{t:ts,k:k}].concat(t.log).slice(0,60);
+      tspoken[k]=0;tlastSpoke[k]=0;tsave();tick();renderTaxLog();
+    });
+    $("tstop_"+k).addEventListener("click",function(){hush();o.startedAt=null;tspoken[k]=0;tsave();tick();});
+    $("tmin_"+k).value=o.minutes;
+    $("tmin_"+k).addEventListener("input",function(){var v=Number($("tmin_"+k).value);if(v>=1&&v<=600){o.minutes=v;tsave();tick();}});
   });
-  $("tstop").addEventListener("click",function(){hush();t.startedAt=null;tspoken=0;tsave();tick();});
-  $("tmin").value=t.minutes;
-  $("tmin").addEventListener("input",function(){var v=Number($("tmin").value);if(v>=1&&v<=600){t.minutes=v;tsave();tick();}});
   $("tclearLog").addEventListener("click",function(){t.log=[];tsave();renderTaxLog();});
 
   // share + desktop pop-up
@@ -422,7 +469,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
 
   // stay quiet if it was already done long before the page opened
   [1,2].forEach(function(i){var f=F[i];if(f.startedAt&&Date.now()>=f.startedAt+cycleMs(f)+15000)spoken[i]=5;});
-  if(t.startedAt&&Date.now()>=t.startedAt+tcycleMs()+15000)tspoken=5;
+  TX.forEach(function(x){if(x.o.startedAt&&Date.now()>=x.o.startedAt+tcycleMs(x.o)+15000)tspoken[x.k]=5;});
   save();tsave();layout();tick();renderEarnings();renderWeedLog();renderTaxLog();setInterval(tick,1000);
 })();
 </script>
