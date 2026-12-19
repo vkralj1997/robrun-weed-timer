@@ -45,6 +45,15 @@ fieldset{border:1px solid var(--border);border-radius:12px;padding:8px 14px;disp
 legend{padding:0 6px;font-weight:600}
 fieldset label{display:flex;align-items:center;gap:8px;font-size:1rem;cursor:pointer}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--weed)}
+.adv{width:100%;max-width:330px;background:var(--box);color:var(--fg);border:1px solid var(--border);border-radius:12px;padding:6px 10px;box-sizing:border-box;text-align:start;font-size:.85rem}
+.adv summary{cursor:pointer;font-weight:600;padding:2px 0}
+.advon{display:flex;align-items:center;gap:8px;margin:8px 0}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:3px 4px;text-align:center;border-block-end:1px solid var(--border)}
+.tbl th:first-child,.tbl td:first-child{text-align:start}
+.tbl td:last-child{font-family:ui-monospace,Consolas,monospace;text-align:end;white-space:nowrap}
+.tbl input[type=checkbox]{width:18px;height:18px}
+.tbl.off{opacity:.45}
 .twotoggle{display:flex;align-items:center;gap:8px;font-weight:600;background:var(--box);border:1px solid var(--border);border-radius:10px;padding:6px 12px;cursor:pointer}
 .amt{display:flex;flex-direction:column;gap:4px;font-size:.85rem;width:100%;max-width:220px;text-align:start}
 .amt input,.box input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--box);color:inherit;font:inherit}
@@ -81,12 +90,20 @@ input[type=range]{width:200px;accent-color:var(--weed)}
           <button id="go1" class="go wgo">START</button>
           <button id="stop1" class="small-btn">Reset timer</button>
         </div>
-        <fieldset>
+        <fieldset id="up1">
           <legend>Upgrades</legend>
           <label><input type="checkbox" id="fan1"> Fan (−12%)</label>
           <label><input type="checkbox" id="pump1"> Water Pump (−14%)</label>
           <label><input type="checkbox" id="uv1"> UV Light (−24%)</label>
         </fieldset>
+        <details class="adv" id="adv1">
+          <summary>Advanced: upgrades per table</summary>
+          <label class="advon"><input type="checkbox" id="advon1"> My tables have different upgrades</label>
+          <table class="tbl">
+            <thead><tr><th scope="col">Table</th><th scope="col">Fan</th><th scope="col">Pump</th><th scope="col">UV</th><th scope="col">Ready</th></tr></thead>
+            <tbody id="tb1"></tbody>
+          </table>
+        </details>
         <label class="amt">Earnings per harvest <input type="text" id="amt1" placeholder="e.g. 850k" inputmode="decimal" autocomplete="off"></label>
       </div>
       <div class="farm" id="farm2">
@@ -98,12 +115,20 @@ input[type=range]{width:200px;accent-color:var(--weed)}
           <button id="go2" class="go wgo">START</button>
           <button id="stop2" class="small-btn">Reset timer</button>
         </div>
-        <fieldset>
+        <fieldset id="up2">
           <legend>Upgrades</legend>
           <label><input type="checkbox" id="fan2"> Fan (−12%)</label>
           <label><input type="checkbox" id="pump2"> Water Pump (−14%)</label>
           <label><input type="checkbox" id="uv2"> UV Light (−24%)</label>
         </fieldset>
+        <details class="adv" id="adv2">
+          <summary>Advanced: upgrades per table</summary>
+          <label class="advon"><input type="checkbox" id="advon2"> My tables have different upgrades</label>
+          <table class="tbl">
+            <thead><tr><th scope="col">Table</th><th scope="col">Fan</th><th scope="col">Pump</th><th scope="col">UV</th><th scope="col">Ready</th></tr></thead>
+            <tbody id="tb2"></tbody>
+          </table>
+        </details>
         <label class="amt">Earnings per harvest <input type="text" id="amt2" placeholder="e.g. 850k" inputmode="decimal" autocomplete="off"></label>
       </div>
     </div>
@@ -165,6 +190,13 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   try{var p=JSON.parse(localStorage.getItem(KEY)||"null");if(p&&typeof p.volume==="number")s=Object.assign(s,p);}catch(e){}
   if(!s.f2||typeof s.f2!=="object")s.f2={fan:false,pump:false,uv:false,startedAt:null,amount:""};
   if(typeof s.amount!=="string")s.amount="";
+  // per-table upgrades (6 tables per farm), used when "adv" is on
+  function fixTables(f){
+    if(!Array.isArray(f.tables)||f.tables.length!==6)f.tables=[0,1,2,3,4,5].map(function(){return {fan:!!f.fan,pump:!!f.pump,uv:!!f.uv};});
+    f.tables=f.tables.map(function(x){return {fan:!!(x&&x.fan),pump:!!(x&&x.pump),uv:!!(x&&x.uv)};});
+    f.adv=!!f.adv;
+  }
+  fixTables(s);fixTables(s.f2);
   if(typeof s.f2.amount!=="string")s.f2.amount="";
   if(!Array.isArray(s.log))s.log=[];
   s.log=s.log.map(function(x){return typeof x==="number"?{t:x,f:1}:x;}).filter(function(x){return x&&typeof x.t==="number";});
@@ -180,7 +212,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
 
   // ---------- SHARE LINK: same timers for everyone, times shown in each person's own local time ----------
   var PUBLIC="https://vkralj1997.github.io/robrun-weed-timer/";
-  function pick(f){return {fan:!!f.fan,pump:!!f.pump,uv:!!f.uv,startedAt:f.startedAt||null};}
+  function pick(f){var o={fan:!!f.fan,pump:!!f.pump,uv:!!f.uv,startedAt:f.startedAt||null};if(f.adv){o.adv=true;o.tables=f.tables;}return o;}
   function shareUrl(){
     var data={two:!!s.two,f1:pick(s),f2:pick(s.f2),tax:{minutes:t.minutes,startedAt:t.startedAt||null}};
     var base=/^https?:$/.test(location.protocol)?location.origin+location.pathname:PUBLIC;
@@ -192,7 +224,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     if(m){
       var d=JSON.parse(atob(decodeURIComponent(m[1])));
       var num=function(v){return typeof v==="number"&&isFinite(v)?v:null;};
-      var load=function(dst,src){if(!src)return;dst.fan=!!src.fan;dst.pump=!!src.pump;dst.uv=!!src.uv;dst.startedAt=num(src.startedAt);};
+      var load=function(dst,src){if(!src)return;dst.fan=!!src.fan;dst.pump=!!src.pump;dst.uv=!!src.uv;dst.startedAt=num(src.startedAt);dst.adv=!!src.adv;if(Array.isArray(src.tables))dst.tables=src.tables;fixTables(dst);};
       s.two=!!d.two;load(s,d.f1);load(s.f2,d.f2);
       if(d.tax){if(num(d.tax.minutes)&&d.tax.minutes>=1&&d.tax.minutes<=600)t.minutes=d.tax.minutes;t.startedAt=num(d.tax.startedAt);}
       imported=true;save();tsave();
@@ -223,7 +255,31 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   // ---------- WEED ----------
   var spoken=[0,0,0],lastSpoke=[0,0,0];
   function cut(f){return (f.fan?12:0)+(f.pump?14:0)+(f.uv?24:0);}
-  function cycleMs(f){return BASE*(100-cut(f))/100;}
+  function upMs(x){return BASE*(100-cut(x))/100;}
+  // whole farm is ready when its slowest table is ready
+  function cycleMs(f){return f.adv?Math.max.apply(null,f.tables.map(upMs)):upMs(f);}
+  function buildTables(i){
+    var f=F[i],tb=$("tb"+i);tb.innerHTML="";
+    f.tables.forEach(function(x,j){
+      var tr=document.createElement("tr"),th=document.createElement("td");th.textContent="Table "+(j+1);tr.appendChild(th);
+      ["fan","pump","uv"].forEach(function(k){
+        var td=document.createElement("td"),cb=document.createElement("input");
+        cb.type="checkbox";cb.checked=x[k];cb.setAttribute("aria-label","Table "+(j+1)+" "+k);
+        cb.addEventListener("change",function(){x[k]=cb.checked;save();tick();renderEarnings();});
+        td.appendChild(cb);tr.appendChild(td);
+      });
+      var rd=document.createElement("td");rd.id="rd"+i+"_"+j;tr.appendChild(rd);
+      tb.appendChild(tr);
+    });
+  }
+  function advView(i){
+    var f=F[i];
+    $("advon"+i).checked=f.adv;
+    $("up"+i).hidden=f.adv;
+    $("tb"+i).parentNode.classList.toggle("off",!f.adv);
+    $("tb"+i).querySelectorAll("input").forEach(function(cb){cb.disabled=!f.adv;});
+    if(f.adv)$("adv"+i).open=true;
+  }
   function active(){return s.two?[1,2]:[1];}
 
   function renderEarnings(){
@@ -267,7 +323,14 @@ input[type=range]{width:200px;accent-color:var(--weed)}
       var cyc=cycleMs(f),end=f.startedAt?f.startedAt+cyc:null,ready=on&&end!==null&&now>=end;
       $("time"+i).textContent=end===null?fmt(cyc):(now>=end?"READY":fmt(end-now));
       $("next"+i).textContent=end===null?"Next harvest: –":(now>=end?"Next harvest: NOW":"Next harvest at "+clock(end));
-      $("cycle"+i).textContent="Grow time: "+fmt(cyc)+(cut(f)>0?"  (−"+cut(f)+"%)":"");
+      if(f.adv){
+        var fast=Math.min.apply(null,f.tables.map(upMs));
+        $("cycle"+i).textContent="All 6 tables ready in: "+fmt(cyc)+(fast<cyc?"  (fastest "+fmt(fast)+")":"");
+      }else $("cycle"+i).textContent="Grow time: "+fmt(cyc)+(cut(f)>0?"  (−"+cut(f)+"%)":"");
+      f.tables.forEach(function(x,j){
+        var ms=f.adv?upMs(x):upMs(f),te=f.startedAt?f.startedAt+ms:null,el=$("rd"+i+"_"+j);
+        if(el)el.textContent=te===null?fmt(ms):(now>=te?"✓ ready":fmt(te-now));
+      });
       $("go"+i).textContent=end===null?"START":"RESET";
       $("stop"+i).hidden=end===null;
       $("farm"+i).classList.toggle("ready",ready);
@@ -308,6 +371,13 @@ input[type=range]{width:200px;accent-color:var(--weed)}
       $(k+i).checked=!!f[k];
       $(k+i).addEventListener("change",function(){f[k]=$(k+i).checked;save();tick();renderEarnings();});
     });
+    buildTables(i);
+    $("advon"+i).addEventListener("change",function(){
+      f.adv=$("advon"+i).checked;
+      if(f.adv)f.tables.forEach(function(x){if(!x.fan&&!x.pump&&!x.uv){x.fan=!!f.fan;x.pump=!!f.pump;x.uv=!!f.uv;}});
+      buildTables(i);advView(i);save();tick();renderEarnings();
+    });
+    advView(i);
     $("amt"+i).value=f.amount;
     $("amt"+i).addEventListener("input",function(){f.amount=$("amt"+i).value;save();renderEarnings();});
   });
