@@ -16,6 +16,21 @@ body{font-family:system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(
 .farm,.taxcard{background:var(--box);backdrop-filter:blur(4px)}
 .farms:not(.two) .farm{background:transparent;backdrop-filter:none}
 footer{background:var(--box)}
+.viewsw{position:fixed;inset-block-start:10px;inset-inline-end:10px;z-index:5;display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--box)}
+.viewsw button{font:inherit;font-size:.85rem;padding:6px 12px;border:0;background:transparent;color:var(--fg);cursor:pointer}
+.viewsw button[aria-pressed="true"]{background:var(--weed);color:#fff;font-weight:700}
+#mini{display:none}
+body.mini .banner,body.mini main,body.mini footer{display:none}
+body.mini{justify-content:center;min-height:100vh}
+body.mini #mini{display:flex;flex-direction:column;gap:6px;padding:10px;order:1}
+body.mini .viewsw{position:static;align-self:center;order:2;margin:4px 0 10px}
+.mrow{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--box);border:1px solid var(--border)}
+.mrow .mn{font-weight:600;white-space:nowrap}
+.mrow .mt{font-family:ui-monospace,Consolas,monospace;font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums;text-align:end;min-width:5ch}
+.mrow .mx{font-size:.75rem;opacity:.8;grid-column:1/3}
+.mrow button{font:inherit;font-size:1.1rem;font-weight:700;width:44px;height:38px;border-radius:9px;border:0;color:#fff;cursor:pointer;grid-row:1/3;grid-column:3}
+.mrow.w button{background:var(--weed)} .mrow.t button{background:var(--tax)}
+.mrow.w.ready{--flash:#15803d} .mrow.t.ready{--flash:#b45309}
 .halves{flex:1;display:grid;grid-template-columns:1fr 1fr}
 @media (max-width:900px){.halves{grid-template-columns:1fr}}
 section{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px 16px;text-align:center;box-sizing:border-box}
@@ -84,6 +99,10 @@ input[type=range]{width:200px;accent-color:var(--weed)}
 </head>
 <body>
 <h1 class="sr">CnT clan – Rob Run Timers</h1>
+<div class="viewsw" role="group" aria-label="View">
+  <button id="vMini" aria-pressed="false">Mini</button><button id="vStd" aria-pressed="true">Standard</button>
+</div>
+<div id="mini" aria-label="Mini timers"></div>
 <header class="banner" role="img" aria-label="CnT clan banner"></header>
 <main class="halves">
   <!-- LEFT: WEED -->
@@ -450,6 +469,46 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   });
   $("tclearLog").addEventListener("click",function(){t.log=[];tsave();renderTaxLog();});
 
+  // ---------- MINI VIEW ----------
+  var MROWS=[
+    {id:"w1",cls:"w",name:"🌿 Farm 1",go:"go1",time:"time1",next:"next1",show:function(){return true;}},
+    {id:"w2",cls:"w",name:"🌿 Farm 2",go:"go2",time:"time2",next:"next2",show:function(){return s.two;}},
+    {id:"ts",cls:"t",name:"🏘️ Settlement",go:"tgo_s",time:"ttime_s",next:"tnext_s",card:"tax_s"},
+    {id:"td",cls:"t",name:"🗺️ District",go:"tgo_d",time:"ttime_d",next:"tnext_d",card:"tax_d"},
+    {id:"tb",cls:"t",name:"🏢 Business",go:"tgo_b",time:"ttime_b",next:"tnext_b",card:"tax_b"}
+  ];
+  MROWS.forEach(function(r){
+    var row=document.createElement("div");row.className="mrow "+r.cls;row.id="m_"+r.id;
+    var n=document.createElement("span");n.className="mn";n.textContent=r.name;
+    var tm=document.createElement("span");tm.className="mt";tm.id="mt_"+r.id;
+    var b=document.createElement("button");b.id="mb_"+r.id;
+    b.addEventListener("click",function(){$(r.go).click();miniTick();});
+    var x=document.createElement("span");x.className="mx";x.id="mx_"+r.id;
+    row.appendChild(n);row.appendChild(tm);row.appendChild(b);row.appendChild(x);$("mini").appendChild(row);
+  });
+  function miniTick(){
+    if(s.view!=="mini")return;
+    MROWS.forEach(function(r){
+      var row=$("m_"+r.id);
+      if(r.show){row.hidden=!r.show();}
+      var started=$(r.go).textContent==="RESET",tx=$(r.time).textContent;
+      $("mt_"+r.id).textContent=started?tx:"--:--";
+      $("mx_"+r.id).textContent=started?$(r.next).textContent.replace("Next harvest","Next"):"";
+      var b=$("mb_"+r.id);b.textContent=started?"↻":"▶";b.setAttribute("aria-label",(started?"Reset ":"Start ")+r.name.replace(/^\S+\s/,""));
+      row.classList.toggle("ready",started&&tx==="READY");
+    });
+  }
+  function setView(v){
+    s.view=v==="mini"?"mini":"std";save();
+    document.body.classList.toggle("mini",s.view==="mini");
+    $("vMini").setAttribute("aria-pressed",String(s.view==="mini"));
+    $("vStd").setAttribute("aria-pressed",String(s.view!=="mini"));
+    miniTick();
+  }
+  $("vMini").addEventListener("click",function(){setView("mini");});
+  $("vStd").addEventListener("click",function(){setView("std");});
+  setInterval(miniTick,1000);
+
   // share + desktop pop-up
   $("share").addEventListener("click",function(){
     var url=shareUrl();
@@ -475,6 +534,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   [1,2].forEach(function(i){var f=F[i];if(f.startedAt&&Date.now()>=f.startedAt+cycleMs(f)+15000)spoken[i]=5;});
   TX.forEach(function(x){if(x.o.startedAt&&Date.now()>=x.o.startedAt+tcycleMs(x.o)+15000)tspoken[x.k]=5;});
   save();tsave();layout();tick();renderEarnings();renderWeedLog();renderTaxLog();setInterval(tick,1000);
+  setView(s.view);
 })();
 </script>
 </body>
