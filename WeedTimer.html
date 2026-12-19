@@ -27,6 +27,16 @@ body.mini .viewsw{position:static;align-self:center;order:2;margin:4px 0 10px}
 .who{position:fixed;inset-block-start:10px;inset-inline-start:10px;z-index:5;display:flex;align-items:center;gap:6px;background:var(--box);border:1px solid var(--border);border-radius:10px;padding:4px 8px}
 .who input{width:130px;font:inherit;font-size:.9rem;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:transparent;color:inherit}
 body.mini .who{position:static;align-self:center;order:0;margin:10px 0 0}
+.farm,.taxcard{position:relative}
+.offbtn{position:absolute;inset-block-start:6px;inset-inline-end:6px;font:inherit;font-size:.75rem;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid var(--border);background:var(--box);color:var(--fg);cursor:pointer;z-index:2}
+.offbtn:hover{border-color:currentColor}
+.disabled .offbtn{background:var(--weed);color:#fff;border-color:transparent}
+.taxcard.disabled .offbtn{background:var(--tax)}
+.disabled>:not(.fname):not(.tname):not(.offbtn):not(.offnote){display:none !important}
+.disabled .fname{display:block}
+.disabled{opacity:.6;min-height:0;padding-block:10px;justify-content:flex-start}
+.offnote{display:none;margin:0;font-size:.85rem}
+.disabled .offnote{display:block}
 .last{margin:0;font-size:.85rem;opacity:.9;min-height:1.2em}
 .mrow{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--box);border:1px solid var(--border)}
 .mrow .mn{font-weight:600;white-space:nowrap}
@@ -351,7 +361,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     $("tb"+i).querySelectorAll("input").forEach(function(cb){cb.disabled=!f.adv;});
     if(f.adv)$("adv"+i).open=true;
   }
-  function active(){return s.two?[1,2]:[1];}
+  function active(){return (s.two?[1,2]:[1]).filter(function(i){return !F[i].off;});}
 
   function renderEarnings(){
     var total=0,any=false;
@@ -391,7 +401,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   function tick(){
     var now=Date.now(),parts=[];
     [1,2].forEach(function(i){
-      var f=F[i],on=i===1||s.two;
+      var f=F[i],on=(i===1||s.two)&&!f.off;
       var cyc=cycleMs(f),end=f.startedAt?f.startedAt+cyc:null,ready=on&&end!==null&&now>=end;
       $("time"+i).textContent=end===null?fmt(cyc):(now>=end?"READY":fmt(end-now));
       $("next"+i).textContent=end===null?"Next harvest: –":(now>=end?"Next harvest: NOW":"Next harvest at "+clock(end));
@@ -418,7 +428,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     });
     // taxes
     TX.forEach(function(x){
-      var o=x.o,k=x.k,tc=tcycleMs(o),tend=o.startedAt?o.startedAt+tc:null,tready=tend!==null&&now>=tend;
+      var o=x.o,k=x.k,tc=tcycleMs(o),tend=o.startedAt&&!o.off?o.startedAt+tc:null,tready=tend!==null&&now>=tend;
       $("ttime_"+k).textContent=tend===null?fmt(tc):(tready?"READY":fmt(tend-now));
       $("tnext_"+k).textContent=tend===null?"Next: –":(tready?"Next: NOW":"Next at "+clock(tend));
       $("tlast_"+k).textContent=o.startedAt?"Last: "+(o.by||"someone")+" at "+clock(o.startedAt):"";
@@ -494,11 +504,11 @@ input[type=range]{width:200px;accent-color:var(--weed)}
 
   // ---------- MINI VIEW ----------
   var MROWS=[
-    {id:"w1",cls:"w",name:"🌿 Farm 1",go:"go1",time:"time1",next:"next1",show:function(){return true;}},
-    {id:"w2",cls:"w",name:"🌿 Farm 2",go:"go2",time:"time2",next:"next2",show:function(){return s.two;}},
-    {id:"ts",cls:"t",name:"🏘️ Settlement",go:"tgo_s",time:"ttime_s",next:"tnext_s",card:"tax_s"},
-    {id:"td",cls:"t",name:"🗺️ District",go:"tgo_d",time:"ttime_d",next:"tnext_d",card:"tax_d"},
-    {id:"tb",cls:"t",name:"🏢 Business",go:"tgo_b",time:"ttime_b",next:"tnext_b",card:"tax_b"}
+    {id:"w1",cls:"w",name:"🌿 Farm 1",go:"go1",time:"time1",next:"next1",show:function(){return !s.off;}},
+    {id:"w2",cls:"w",name:"🌿 Farm 2",go:"go2",time:"time2",next:"next2",show:function(){return s.two&&!s.f2.off;}},
+    {id:"ts",cls:"t",name:"🏘️ Settlement",go:"tgo_s",time:"ttime_s",next:"tnext_s",card:"tax_s",show:function(){return !t.off;}},
+    {id:"td",cls:"t",name:"🗺️ District",go:"tgo_d",time:"ttime_d",next:"tnext_d",card:"tax_d",show:function(){return !t.dist.off;}},
+    {id:"tb",cls:"t",name:"🏢 Business",go:"tgo_b",time:"ttime_b",next:"tnext_b",card:"tax_b",show:function(){return !t.bus.off;}}
   ];
   MROWS.forEach(function(r){
     var row=document.createElement("div");row.className="mrow "+r.cls;row.id="m_"+r.id;
@@ -531,6 +541,28 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   $("vMini").addEventListener("click",function(){setView("mini");});
   $("vStd").addEventListener("click",function(){setView("std");});
   setInterval(miniTick,1000);
+
+  // ---------- ON / OFF per card ----------
+  var CARDS=[{el:"farm1",o:F[1],name:"Farm 1",i:1},{el:"farm2",o:F[2],name:"Farm 2",i:2}]
+    .concat(TX.map(function(x){return {el:"tax_"+x.k,o:x.o,name:x.name,k:x.k};}));
+  CARDS.forEach(function(c){
+    c.o.off=!!c.o.off;
+    var b=document.createElement("button");b.className="offbtn";b.id="off_"+c.el;
+    var note=document.createElement("p");note.className="offnote";note.textContent="Disabled";
+    var card=$(c.el);card.insertBefore(b,card.firstChild);card.appendChild(note);
+    function view(){
+      card.classList.toggle("disabled",c.o.off);
+      b.textContent=c.o.off?"⏻ Enable":"⏻ Off";
+      b.setAttribute("aria-label",(c.o.off?"Enable ":"Disable ")+c.name);
+      b.setAttribute("aria-pressed",String(c.o.off));
+    }
+    b.addEventListener("click",function(){
+      hush();c.o.off=!c.o.off;
+      if(c.o.off){c.o.startedAt=null;if(c.i)spoken[c.i]=0;else tspoken[c.k]=0;}
+      save();tsave();view();tick();renderEarnings();miniTick();
+    });
+    view();
+  });
 
   $("me").value=s.me;
   $("me").addEventListener("input",function(){s.me=cleanName($("me").value);save();});
