@@ -135,6 +135,9 @@ input[type=range]{width:200px;accent-color:var(--weed)}
 </main>
 <footer>
   <label class="vol">🔊 Volume <input type="range" id="vol" min="0" max="100" step="5" value="100"> <span id="volv">100%</span></label>
+  <label class="vol"><input type="checkbox" id="notif"> Desktop pop-up</label>
+  <button id="share" class="small-btn">📋 Share timers with clan</button>
+  <span id="shareMsg" class="cycle" aria-live="polite"></span>
   <span id="local" class="cycle">Your time: –</span>
 </footer>
 <div id="live" class="sr" aria-live="assertive"></div>
@@ -173,6 +176,28 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   if(!Array.isArray(t.log))t.log=[];
   function tsave(){try{localStorage.setItem(TKEY,JSON.stringify(t));}catch(e){}}
 
+  // ---------- SHARE LINK: same timers for everyone, times shown in each person's own local time ----------
+  var PUBLIC="https://vkralj1997.github.io/robrun-weed-timer/";
+  function pick(f){return {fan:!!f.fan,pump:!!f.pump,uv:!!f.uv,startedAt:f.startedAt||null};}
+  function shareUrl(){
+    var data={two:!!s.two,f1:pick(s),f2:pick(s.f2),tax:{minutes:t.minutes,startedAt:t.startedAt||null}};
+    var base=/^https?:$/.test(location.protocol)?location.origin+location.pathname:PUBLIC;
+    return base+"#s="+btoa(JSON.stringify(data));
+  }
+  var imported=false;
+  try{
+    var m=location.hash.match(/[#&]s=([^&]+)/);
+    if(m){
+      var d=JSON.parse(atob(decodeURIComponent(m[1])));
+      var num=function(v){return typeof v==="number"&&isFinite(v)?v:null;};
+      var load=function(dst,src){if(!src)return;dst.fan=!!src.fan;dst.pump=!!src.pump;dst.uv=!!src.uv;dst.startedAt=num(src.startedAt);};
+      s.two=!!d.two;load(s,d.f1);load(s.f2,d.f2);
+      if(d.tax){if(num(d.tax.minutes)&&d.tax.minutes>=1&&d.tax.minutes<=600)t.minutes=d.tax.minutes;t.startedAt=num(d.tax.startedAt);}
+      imported=true;save();tsave();
+      history.replaceState(null,"",location.pathname+location.search);
+    }
+  }catch(e){}
+
   function say(text){
     if(s.volume<=0)return;
     try{
@@ -187,6 +212,10 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     }catch(e){}
   }
   function hush(){try{speechSynthesis.cancel();}catch(e){}}
+  function notify(text){
+    if(!s.notif)return;
+    try{if("Notification" in window&&Notification.permission==="granted")new Notification(text,{body:"Rob Run Timers",tag:text});}catch(e){}
+  }
   function unlock(){hush();try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();}catch(e){}}
 
   // ---------- WEED ----------
@@ -246,7 +275,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
       if(ready&&spoken[i]<5&&now-lastSpoke[i]>=3000){
         spoken[i]++;lastSpoke[i]=now;
         var msg=s.two?"Farm "+i+", weed ready!":"Weed ready!";
-        if(spoken[i]===1)$("live").textContent=msg;
+        if(spoken[i]===1){$("live").textContent=msg;notify(s.two?"🌿 Farm "+i+" – weed ready":"🌿 Weed ready");}
         say(msg);
       }
     });
@@ -258,7 +287,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     $("tgo").textContent=tend===null?"START":"RESET";
     $("tstop").hidden=tend===null;
     $("taxSide").classList.toggle("ready",tready);
-    if(tready&&tspoken<5&&now-tlastSpoke>=3000){tspoken++;tlastSpoke=now;if(tspoken===1)$("live").textContent="Tax ready";say("Tax ready!");}
+    if(tready&&tspoken<5&&now-tlastSpoke>=3000){tspoken++;tlastSpoke=now;if(tspoken===1){$("live").textContent="Tax ready";notify("💰 Tax ready");}say("Tax ready!");}
     if(tready)parts.push("💰READY");else if(tend!==null)parts.push("💰"+fmt(tend-now));
     $("local").textContent="Your time: "+clock(now)+(TZ?" ("+TZ+")":"");
     document.title=parts.length?parts.join(" · "):"Rob Run Timers";
@@ -297,6 +326,22 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   $("tmin").value=t.minutes;
   $("tmin").addEventListener("input",function(){var v=Number($("tmin").value);if(v>=1&&v<=600){t.minutes=v;tsave();tick();}});
   $("tclearLog").addEventListener("click",function(){t.log=[];tsave();renderTaxLog();});
+
+  // share + desktop pop-up
+  $("share").addEventListener("click",function(){
+    var url=shareUrl();
+    var done=function(){$("shareMsg").textContent="Link copied – send it to your clan";setTimeout(function(){$("shareMsg").textContent="";},5000);};
+    try{navigator.clipboard.writeText(url).then(done,function(){window.prompt("Copy this link:",url);});}
+    catch(e){window.prompt("Copy this link:",url);}
+  });
+  $("notif").checked=!!s.notif;
+  $("notif").addEventListener("change",function(){
+    s.notif=$("notif").checked;save();
+    if(s.notif&&"Notification" in window&&Notification.permission!=="granted"){
+      try{Notification.requestPermission().then(function(r){if(r!=="granted"){s.notif=false;$("notif").checked=false;save();$("shareMsg").textContent="Pop-ups are blocked in this browser";}});}catch(e){}
+    }
+  });
+  if(imported){$("shareMsg").textContent="Timers loaded from shared link";setTimeout(function(){$("shareMsg").textContent="";},6000);}
 
   // volume (shared)
   $("vol").value=s.volume;$("volv").textContent=s.volume+"%";
