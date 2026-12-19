@@ -25,6 +25,7 @@ section.ready h2{color:inherit}
 @media (prefers-reduced-motion: reduce){section.ready{animation:none;background:var(--flash);color:#fff}}
 .time{font-family:ui-monospace,Consolas,monospace;font-size:clamp(3.5rem,10vw,8rem);font-weight:700;margin:0;font-variant-numeric:tabular-nums;line-height:1}
 .cycle{margin:0;font-size:1rem;opacity:.85}
+.next{margin:0;font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
 .btns{display:flex;flex-direction:column;align-items:center;gap:10px}
 .go{font:inherit;font-size:1.5rem;font-weight:700;padding:18px 48px;border-radius:16px;border:0;color:#fff;cursor:pointer}
 #go{background:var(--weed)} #tgo{background:var(--tax)}
@@ -45,7 +46,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--weed)}
 .log li{padding:2px 0;border-block-end:1px solid var(--border)}
 .loghead{display:flex;justify-content:space-between;align-items:center;margin-block-start:4px}
 .loghead button{font:inherit;font-size:.75rem;padding:2px 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:inherit;cursor:pointer}
-footer{display:flex;justify-content:center;padding:10px;border-block-start:1px solid var(--border)}
+footer{display:flex;justify-content:center;align-items:center;gap:24px;flex-wrap:wrap;padding:10px;border-block-start:1px solid var(--border)}
 .vol{display:flex;align-items:center;gap:10px;font-size:.95rem}
 input[type=range]{width:200px;accent-color:var(--weed)}
 </style>
@@ -57,6 +58,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   <section id="weedSide" aria-label="Weed timer">
     <h2>🌿 WEED</h2>
     <p id="time" class="time">60:00</p>
+    <p id="next" class="next">Next harvest: –</p>
     <p id="cycle" class="cycle">Grow time: 60:00</p>
     <div class="btns">
       <button id="go" class="go">START</button>
@@ -84,7 +86,8 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   <section id="taxSide" aria-label="Tax timer">
     <h2>💰 TAX</h2>
     <p id="ttime" class="time">60:00</p>
-    <p id="tcycle" class="cycle">Next batch in: 60:00</p>
+    <p id="tnext" class="next">Next tax: –</p>
+    <p id="tcycle" class="cycle">Tax every: 60:00</p>
     <div class="btns">
       <button id="tgo" class="go">START</button>
       <button id="tstop" class="small-btn">Reset timer</button>
@@ -98,12 +101,14 @@ input[type=range]{width:200px;accent-color:var(--weed)}
 </main>
 <footer>
   <label class="vol">🔊 Volume <input type="range" id="vol" min="0" max="100" step="5" value="100"> <span id="volv">100%</span></label>
+  <span id="local" class="cycle">Your time: –</span>
 </footer>
 <div id="live" class="sr" aria-live="assertive"></div>
 <script>
 (function(){
   var $=function(id){return document.getElementById(id);};
-  var audio=null;
+  var audio=null,TZ="";
+  try{TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){}
   function fmt(ms){var t=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");}
   function clock(ts){var d=new Date(ts);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
   function money(n){return "$"+Math.round(n).toLocaleString("en-US");}
@@ -174,6 +179,7 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     // weed
     var cyc=cycleMs(),end=s.startedAt?s.startedAt+cyc:null,ready=end!==null&&now>=end;
     $("time").textContent=end===null?fmt(cyc):(ready?"READY":fmt(end-now));
+    $("next").textContent=end===null?"Next harvest: –":(ready?"Next harvest: NOW":"Next harvest at "+clock(end));
     $("cycle").textContent="Grow time: "+fmt(cyc)+(cut()>0?"  (−"+cut()+"%)":"");
     $("go").textContent=end===null?"START":"RESET";
     $("stop").hidden=end===null;
@@ -182,7 +188,9 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     // tax
     var tc=tcycleMs(),tend=t.startedAt?t.startedAt+tc:null,tready=tend!==null&&now>=tend;
     $("ttime").textContent=tend===null?fmt(tc):(tready?"READY":fmt(tend-now));
-    $("tcycle").textContent="Next batch in: "+fmt(tc);
+    $("tnext").textContent=tend===null?"Next tax: –":(tready?"Next tax: NOW":"Next tax at "+clock(tend));
+    $("tcycle").textContent="Tax every: "+fmt(tc);
+    $("local").textContent="Your time: "+clock(now)+(TZ?" ("+TZ+")":"");
     $("tgo").textContent=tend===null?"START":"RESET";
     $("tstop").hidden=tend===null;
     $("taxSide").classList.toggle("ready",tready);
