@@ -20,7 +20,22 @@ footer{background:var(--box)}
 .viewsw button{font:inherit;font-size:.85rem;padding:6px 12px;border:0;background:transparent;color:var(--fg);cursor:pointer}
 .viewsw button[aria-pressed="true"]{background:var(--weed);color:#fff;font-weight:700}
 #mini{display:none}
-body.mini .banner,body.mini main,body.mini footer{display:none}
+body.mini .banner,body.mini main,body.mini footer,body.mini #rlt{display:none}
+#rlt{max-width:560px;margin:14px auto;background:var(--box);color:var(--fg);border:1px solid var(--border);border-radius:14px;padding:8px 14px;box-sizing:border-box}
+#rlt summary{cursor:pointer;font-weight:700;padding:4px 0}
+.rl-wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;padding:8px 0}
+.rl-wheel{position:relative;width:220px;height:220px}
+.rl-wheel canvas{width:220px;height:220px;border-radius:50%;box-shadow:0 0 18px rgba(255,190,60,.35);transition:transform 4.5s cubic-bezier(.12,.7,.15,1)}
+.rl-ptr{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:18px solid #ffcc33;z-index:2}
+.rl-ctl{display:flex;flex-direction:column;gap:8px;min-width:200px;font-size:.9rem}
+.rl-ctl select,.rl-ctl input{background:#111;color:#eee;border:1px solid #555;border-radius:8px;padding:5px}
+.rl-bal{font-size:1.1rem;font-weight:700;color:#ffcc33}
+.rl-res{min-height:1.4em;font-weight:700}
+.rl-hist{display:flex;gap:4px;flex-wrap:wrap}
+.rl-hist span{display:inline-block;min-width:24px;padding:2px 4px;border-radius:6px;text-align:center;font-size:.8rem;color:#fff}
+.rl-r{background:#c0392b}.rl-b{background:#222;border:1px solid #666}.rl-g{background:#1e8e3e}
+.rl-note{font-size:.75rem;opacity:.7}
+
 body.mini{justify-content:center;min-height:100vh}
 body.mini #mini{display:flex;flex-direction:column;gap:6px;padding:10px;order:1}
 body.mini .viewsw{position:static;align-self:center;order:2;margin:4px 0 10px}
@@ -231,6 +246,25 @@ input[type=range]{width:200px;accent-color:var(--weed)}
     </div>
   </section>
 </main>
+<details id="rlt"><summary>🎰 Mini roulette (fake demo, just for fun)</summary>
+<div class="rl-wrap">
+ <div class="rl-wheel"><div class="rl-ptr"></div><canvas id="rlCv" width="440" height="440"></canvas></div>
+ <div class="rl-ctl">
+  <div>Chips: <span class="rl-bal" id="rlBal">1000</span></div>
+  <label>Bet <input id="rlAmt" type="number" min="10" max="1000" step="10" value="50"></label>
+  <label>On <select id="rlOn">
+   <option value="red">🔴 Red (x2)</option><option value="black">⚫ Black (x2)</option>
+   <option value="even">Even (x2)</option><option value="odd">Odd (x2)</option>
+   <option value="low">1–18 (x2)</option><option value="high">19–36 (x2)</option>
+   <option value="num">Number (x36)</option></select></label>
+  <label id="rlNumL" hidden>Number <input id="rlNum" type="number" min="0" max="36" value="7"></label>
+  <button type="button" id="rlSpin">SPIN</button>
+  <div class="rl-res" id="rlRes"></div>
+  <div class="rl-hist" id="rlHist"></div>
+  <button type="button" id="rlRefill" hidden>Refill 1000 chips</button>
+  <div class="rl-note">Fake chips only. No real money, nothing to win.</div>
+ </div>
+</div></details>
 <footer>
   <label class="vol">🔊 Volume <input type="range" id="vol" min="0" max="100" step="5" value="100"> <span id="volv">100%</span></label>
   <label class="vol"><input type="checkbox" id="notif"> Desktop pop-up</label>
@@ -592,7 +626,43 @@ input[type=range]{width:200px;accent-color:var(--weed)}
   [1,2].forEach(function(i){var f=F[i];if(f.startedAt&&Date.now()>=f.startedAt+cycleMs(f)+15000)spoken[i]=5;});
   TX.forEach(function(x){if(x.o.startedAt&&Date.now()>=x.o.startedAt+tcycleMs(x.o)+15000)tspoken[x.k]=5;});
   save();tsave();layout();tick();renderEarnings();renderWeedLog();renderTaxLog();setInterval(tick,1000);
-  setView(s.view);
+  /* ===== MINI ROULETTE (fake) ===== */
+(function(){
+var RK="robrun-roulette",R;try{R=JSON.parse(localStorage.getItem(RK))||{}}catch(e){R={}}
+if(typeof R.bal!=="number")R.bal=1000;if(!Array.isArray(R.hist))R.hist=[];
+var ORD=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+var RED=[1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
+function col(n){return n===0?"g":(RED.indexOf(n)>=0?"r":"b")}
+var cv=document.getElementById("rlCv"),bal=document.getElementById("rlBal"),amt=document.getElementById("rlAmt"),on=document.getElementById("rlOn"),
+numL=document.getElementById("rlNumL"),num=document.getElementById("rlNum"),btn=document.getElementById("rlSpin"),res=document.getElementById("rlRes"),
+hist=document.getElementById("rlHist"),refill=document.getElementById("rlRefill");
+var seg=360/37,rot=0,busy=false;
+function save(){try{localStorage.setItem(RK,JSON.stringify(R))}catch(e){}}
+function draw(){var c=cv.getContext&&cv.getContext("2d");if(!c)return;var W=440,r=215,cx=220,cy=220;
+ for(var i=0;i<37;i++){var a0=(i*seg-90-seg/2)*Math.PI/180,a1=a0+seg*Math.PI/180,n=ORD[i],k=col(n);
+  c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,r,a0,a1);c.closePath();c.fillStyle=k==="g"?"#1e8e3e":k==="r"?"#c0392b":"#1a1a1a";c.fill();
+  c.strokeStyle="#d4a73a";c.lineWidth=2;c.stroke();
+  c.save();c.translate(cx,cy);c.rotate((a0+a1)/2);c.textAlign="right";c.fillStyle="#fff";c.font="bold 20px sans-serif";c.fillText(String(n),r-12,7);c.restore();}
+ c.beginPath();c.arc(cx,cy,70,0,Math.PI*2);c.fillStyle="#2b2013";c.fill();c.strokeStyle="#d4a73a";c.lineWidth=4;c.stroke();
+ c.fillStyle="#ffcc33";c.font="bold 34px sans-serif";c.textAlign="center";c.fillText("CnT",cx,cy+12);}
+function show(){bal.textContent=R.bal;hist.innerHTML="";R.hist.slice(0,12).forEach(function(n){var e=document.createElement("span");e.className="rl-"+col(n);e.textContent=n;hist.appendChild(e)});
+ refill.hidden=R.bal>=10;btn.disabled=busy||R.bal<10;}
+function win(n,b){if(b==="num")return n===(+num.value)?36:0;if(n===0)return 0;
+ if(b==="red")return col(n)==="r"?2:0;if(b==="black")return col(n)==="b"?2:0;if(b==="even")return n%2===0?2:0;if(b==="odd")return n%2===1?2:0;
+ if(b==="low")return n<=18?2:0;if(b==="high")return n>=19?2:0;return 0;}
+on.addEventListener("change",function(){numL.hidden=on.value!=="num"});
+refill.addEventListener("click",function(){R.bal=1000;save();res.textContent="Chips refilled 🎉";show()});
+btn.addEventListener("click",function(){if(busy)return;var bet=Math.floor(+amt.value||0);
+ if(bet<10){res.textContent="Min bet is 10";return}if(bet>R.bal){res.textContent="Not enough chips";return}
+ if(on.value==="num"){var v=+num.value;if(!(v>=0&&v<=36&&v===Math.floor(v))){res.textContent="Pick a number 0–36";return}}
+ busy=true;R.bal-=bet;save();res.textContent="Spinning…";show();
+ var i=Math.floor(Math.random()*37),n=ORD[i],target=(360-i*seg)%360,base=rot-(((rot%360)+360)%360);
+ rot=base+360*6+target;cv.style.transform="rotate("+rot+"deg)";
+ setTimeout(function(){var m=win(n,on.value),w=bet*m;R.bal+=w;R.hist.unshift(n);R.hist=R.hist.slice(0,12);save();busy=false;
+  var cn=col(n)==="g"?"🟢":col(n)==="r"?"🔴":"⚫";res.textContent=cn+" "+n+(w?" — You win "+w+" chips!":" — You lose "+bet);show();},4700);});
+draw();show();
+})();
+setView(s.view);
 })();
 </script>
 </body>
